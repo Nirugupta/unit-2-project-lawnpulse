@@ -1,0 +1,36 @@
+/* Smooth page transition effect applied to main routing view container */
+main {
+  animation: fadeIn 0.3s ease-in-out;
+}
+/* Keyframes definition for page entry fade-in animation */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+/* Micro-interaction hover animation for interactive buttons */
+button {
+  transition: all 0.2s ease-in-out;
+  cursor: pointer;
+}
+
+button:hover {
+  transform: translateY(-1px);
+}
+/* Responsive layout adjustments for tablet breakpoints (<= 768px) */
+@media (max-width: 768px) {
+  body {
+    padding: 16px;
+  }
+}
+/* Responsive layout adjustments for mobile breakpoints (<= 480px) */
+@media (max-width: 480px) {
+  body {
+    padding: 10px;
+  }
+}
