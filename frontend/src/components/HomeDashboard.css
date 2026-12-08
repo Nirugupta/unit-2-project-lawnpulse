@@ -64,3 +64,59 @@
 .btn-action:hover {
   background-color: #1b5e20;
 }
+
+/* Dismissible care reminders banner at top of dashboard */
+.care-notifications-banner {
+  background-color: #eef7ee;
+  border-left: 4px solid var(--primary-color);
+  border-radius: 6px;
+  padding: 14px 18px;
+  margin-bottom: 20px;
+  text-align: left;
+}
+
+.banner-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.banner-header h4 {
+  color: var(--primary-color);
+  margin: 0;
+}
+
+.btn-dismiss-banner {
+  background: none;
+  border: none;
+  color: var(--text-dark);
+  font-size: 1.3rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 4px;
+}
+
+.btn-dismiss-banner:hover {
+  color: var(--primary-color);
+}
+
+.care-notifications-banner ul {
+  margin: 0;
+  padding-left: 20px;
+  color: var(--text-dark);
+  font-size: 0.92rem;
+}
+
+.reminder-task-link {
+  color: var(--text-dark);
+  text-decoration: none;
+  display: inline-block;
+  padding: 2px 0;
+}
+
+.reminder-task-link:hover {
+  color: var(--primary-color);
+  text-decoration: underline;
+}
