@@ -1,0 +1,57 @@
+.signed-out-section {
+  max-width: 520px;
+  margin: 60px auto;
+  padding: 0 16px;
+}
+
+.signed-out-card {
+  background-color: var(--card-bg);
+  border: 2px solid var(--border-color);
+  border-radius: 10px;
+  padding: 36px 28px;
+  text-align: center;
+}
+
+.signed-out-icon {
+  font-size: 2.5rem;
+  display: block;
+  margin-bottom: 12px;
+}
+
+.signed-out-card h2 {
+  color: var(--primary-color);
+  font-size: 1.6rem;
+  margin-bottom: 10px;
+}
+
+.signed-out-card p {
+  color: var(--text-dark);
+  font-size: 0.98rem;
+  margin-bottom: 24px;
+}
+
+.signed-out-actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.btn-signed-out-primary {
+  background-color: var(--primary-color);
+  color: #ffffff;
+  text-decoration: none;
+  font-weight: 600;
+  padding: 10px 20px;
+  border-radius: 6px;
+}
+
+.btn-signed-out-secondary {
+  background-color: transparent;
+  color: var(--primary-color);
+  border: 1.5px solid var(--primary-color);
+  text-decoration: none;
+  font-weight: 600;
+  padding: 10px 20px;
+  border-radius: 6px;
+}
