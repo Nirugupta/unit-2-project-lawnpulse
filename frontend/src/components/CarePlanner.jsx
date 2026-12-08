@@ -1,37 +1,275 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
+import {
+  createCareTask,
+  updateCareTask,
+  completeCareTask,
+  deleteCareTask,
+} from "../services/api.js";
 import "./CarePlanner.css";
-// Care planner page showing maintenance tasks, weather advice, and seasonal tips
-export function CarePlanner() {
-  // State storing schedule list items
-  const [schedules, setSchedules] = useState([
-    {
-      id: 1,
-      title: "Watering Routine",
-      interval: "Every 24 hours",
-      status: "Due Today 💧",
-    },
-    {
-      id: 2,
-      title: "Lawn Mowing",
-      interval: "Every 2 weeks",
-      status: "Scheduled for next week 🚜",
-    },
-    {
-      id: 3,
-      title: "Fertilizer Application",
-      interval: "Every 3 months",
-      status: "Up to date 🌿",
-    },
-  ]);
+
+const FREQUENCY_PRESETS = [
+  "Every 24 hours",
+  "Every other day",
+  "Weekly",
+  "Every 2 weeks",
+  "Monthly",
+];
+
+// Converts frequency text (e.g. "Every 24 hours", "Every 2 weeks", "Every 3 months") into number of days
+function getFrequencyDays(frequencyText = "") {
+  const text = frequencyText.toLowerCase().trim();
+  const monthsMatch = text.match(/(\d+)\s*month/);
+  if (monthsMatch) return Number(monthsMatch[1]) * 30;
+
+  const weeksMatch = text.match(/(\d+)\s*week/);
+  if (weeksMatch) return Number(weeksMatch[1]) * 7;
+
+  const daysMatch = text.match(/(\d+)\s*day/);
+  if (daysMatch) return Number(daysMatch[1]);
+
+  const hoursMatch = text.match(/(\d+)\s*hour/);
+  if (hoursMatch) return Math.max(1, Math.round(Number(hoursMatch[1]) / 24));
+
+  if (text.includes("other day")) return 2;
+  if (text.includes("every day") || text.includes("daily")) return 1;
+  if (text.includes("biweekly") || text.includes("bi-weekly")) return 14;
+  if (text.includes("weekly")) return 7;
+  if (text.includes("monthly")) return 30;
+  return 7;
+}
+
+// Formats date like "Dec 8" to match wireframe Completion History
+function formatShortDate(dateObj) {
+  return dateObj.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+  });
+}
+
+// Care planner page matching wireframe layout: weather advice, + Add Task toggle, recurring routines, completion history, and seasonal tips
+export function CarePlanner({ currentUser, tasks, setTasks, items = [] }) {
+  const historyStorageKey = `lawnpulse_history_${currentUser.id}`;
+
+  // Read ?taskId=... when user navigates from a HomeDashboard reminder link
+  const [searchParams] = useSearchParams();
+  const highlightedTaskId = Number(searchParams.get("taskId"));
+
+  // Captured once on mount so render-time comparisons remain pure
+  const [nowMs] = useState(() => Date.now());
+
+  // Toggleable Add/Edit form state
+  const [showForm, setShowForm] = useState(false);
+  const [editingTask, setEditingTask] = useState(null);
+  const [selectedItemId, setSelectedItemId] = useState("");
+  const [title, setTitle] = useState("");
+  const [frequencyOption, setFrequencyOption] = useState(FREQUENCY_PRESETS[0]);
+  const [customFrequency, setCustomFrequency] = useState("");
+  const [error, setError] = useState("");
+
+  // Completion history log stored with short dates (e.g. "Done Dec 8")
+  const [completionHistory, setCompletionHistory] = useState(() => {
+    const saved = localStorage.getItem(historyStorageKey);
+    return saved ? JSON.parse(saved) : [];
+  });
+
   // State storing currently selected weather filter
   const [weatherCondition, setWeatherCondition] = useState("Sunny");
-  // Marks a specific routine task as completed
-  const handleComplete = (id) => {
-    setSchedules(
-      schedules.map((item) =>
-        item.id === id ? { ...item, status: "Completed! ✅" } : item,
-      ),
+
+  const formRef = useRef(null);
+
+  // Smoothly scroll to the target task card when arriving from a dashboard reminder link
+  useEffect(() => {
+    if (highlightedTaskId && tasks.length > 0) {
+      const targetCard = document.getElementById(
+        `task-card-${highlightedTaskId}`,
+      );
+      if (targetCard) {
+        targetCard.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    }
+  }, [highlightedTaskId, tasks]);
+
+  // Resolves the active frequency string whether a preset or Custom... input is used
+  const resolvedFrequency =
+    frequencyOption === "Custom..." ? customFrequency : frequencyOption;
+
+  // Determines whether a recurring routine is currently up to date or due again
+  const getTaskScheduleInfo = (task) => {
+    const latestEntry = completionHistory.find(
+      (entry) => entry.taskId === task.id,
     );
+    const intervalDays = getFrequencyDays(task.frequency);
+
+    if (latestEntry) {
+      const nextDueDate = new Date(latestEntry.completedTimestamp);
+      nextDueDate.setDate(nextDueDate.getDate() + intervalDays);
+
+      const isDueAgain = nowMs >= nextDueDate.getTime();
+      return {
+        isUpToDate: !isDueAgain,
+        displayStatus: isDueAgain ? "Due Today 💧" : "Up to date 🌿",
+      };
+    }
+
+    const backendUpToDate = task.status?.toLowerCase().includes("up to date");
+    if (backendUpToDate) {
+      return {
+        isUpToDate: true,
+        displayStatus: "Up to date 🌿",
+      };
+    }
+
+    return {
+      isUpToDate: false,
+      displayStatus: task.status || "Due Today 💧",
+    };
+  };
+
+  // Resets and closes the task form
+  const closeAndClearForm = () => {
+    setSelectedItemId("");
+    setTitle("");
+    setFrequencyOption(FREQUENCY_PRESETS[0]);
+    setCustomFrequency("");
+    setEditingTask(null);
+    setShowForm(false);
+    setError("");
+  };
+
+  // Optional helper to pre-fill routine title from a garden/property inventory item
+  const handleSelectInventoryItem = (e) => {
+    const chosenId = e.target.value;
+    setSelectedItemId(chosenId);
+
+    if (!chosenId) return;
+    const matchedItem = items.find((item) => String(item.id) === chosenId);
+    if (matchedItem) {
+      const itemLabel = matchedItem.name || matchedItem.title || "";
+      const locationSuffix = matchedItem.location
+        ? ` (${matchedItem.location})`
+        : "";
+      setTitle(`${itemLabel}${locationSuffix}`.trim());
+    }
+  };
+
+  // Handles switching frequency preset or selecting Custom...
+  const handleFrequencySelectChange = (e) => {
+    const value = e.target.value;
+    setFrequencyOption(value);
+    if (value !== "Custom...") {
+      setCustomFrequency("");
+    }
+  };
+
+  // Opens the form in Edit mode and matches preset or Custom... automatically
+  const handleStartEdit = (task) => {
+    const matchedPreset = FREQUENCY_PRESETS.find(
+      (preset) => preset.toLowerCase() === task.frequency?.trim().toLowerCase(),
+    );
+
+    setEditingTask(task);
+    setSelectedItemId("");
+    setTitle(task.title);
+    if (matchedPreset) {
+      setFrequencyOption(matchedPreset);
+      setCustomFrequency("");
+    } else {
+      setFrequencyOption("Custom...");
+      setCustomFrequency(task.frequency || "");
+    }
+    setShowForm(true);
+    setError("");
+
+    if (formRef.current) {
+      formRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
+
+  // Creates a new recurring routine or saves edits to an existing routine
+  const handleSaveTask = async (e) => {
+    e.preventDefault();
+    if (title.trim() === "" || resolvedFrequency.trim() === "") {
+      setError("Please provide both a task title and frequency.");
+      return;
+    }
+
+    try {
+      if (editingTask) {
+        const updatedTask = await updateCareTask(
+          currentUser.id,
+          editingTask.id,
+          {
+            title: title.trim(),
+            frequency: resolvedFrequency.trim(),
+            status: editingTask.status,
+          },
+        );
+        setTasks((prevTasks) =>
+          prevTasks.map((item) =>
+            item.id === editingTask.id ? updatedTask : item,
+          ),
+        );
+      } else {
+        const createdTask = await createCareTask(currentUser.id, {
+          title: title.trim(),
+          frequency: resolvedFrequency.trim(),
+          status: "Due Today 💧",
+        });
+        setTasks((prevTasks) => [...prevTasks, createdTask]);
+      }
+
+      closeAndClearForm();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  // Marks a routine as done for the current cycle and logs today's entry in Completion History
+  const handleComplete = async (task) => {
+    try {
+      const updatedTask = await completeCareTask(currentUser.id, task.id);
+      setTasks((prevTasks) =>
+        prevTasks.map((item) =>
+          item.id === task.id
+            ? updatedTask || { ...item, status: "Up to date" }
+            : item,
+        ),
+      );
+
+      const now = new Date();
+      const timestamp = now.getTime();
+      const newLogEntry = {
+        id: `${timestamp}-${task.id}`,
+        taskId: task.id,
+        title: task.title,
+        completedDate: formatShortDate(now),
+        completedTimestamp: timestamp,
+      };
+
+      const updatedHistory = [newLogEntry, ...completionHistory];
+      setCompletionHistory(updatedHistory);
+      localStorage.setItem(historyStorageKey, JSON.stringify(updatedHistory));
+
+      if (editingTask && editingTask.id === task.id) {
+        closeAndClearForm();
+      }
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  // Permanently deletes a recurring routine
+  const handleDeleteTask = async (id) => {
+    try {
+      await deleteCareTask(currentUser.id, id);
+      setTasks((prevTasks) => prevTasks.filter((item) => item.id !== id));
+      if (editingTask && editingTask.id === id) {
+        closeAndClearForm();
+      }
+    } catch (err) {
+      setError(err.message);
+    }
   };
 
   return (
@@ -40,24 +278,8 @@ export function CarePlanner() {
       <p>
         Recommended maintenance routines to keep your lawn healthy year-round.
       </p>
-      {/* Routine schedule cards list */}
-      <div className="schedule-cards">
-        {schedules.map((item) => (
-          <div key={item.id} className="schedule-card">
-            <h3>{item.title}</h3>
-            <p className="interval">
-              <strong>Frequency:</strong> {item.interval}
-            </p>
-            <p className="status">
-              <strong>Status:</strong> {item.status}
-            </p>
-            <button onClick={() => handleComplete(item.id)}>
-              Mark as Done
-            </button>
-          </div>
-        ))}
-      </div>
-      {/* Interactive weather selection and advice box */}
+
+      {/* Interactive weather selection and advice box (will connect to Live Weather API on next branch) */}
       <div className="weather-section">
         <h3>Weather & Mowing Recommendation ☀️</h3>
         <div className="weather-selector">
@@ -71,7 +293,6 @@ export function CarePlanner() {
             <option value="Extreme Heat">Extreme Heat 🔥</option>
           </select>
         </div>
-        {/* Conditional recommendation based on weather selection */}
         <div className="recommendation-box">
           {weatherCondition === "Sunny" && (
             <p>
@@ -93,6 +314,180 @@ export function CarePlanner() {
           )}
         </div>
       </div>
+
+      {/* Right-aligned + Add Task button matching wireframe */}
+      <div className="add-task-bar" ref={formRef}>
+        <button
+          type="button"
+          className="btn-add-task-toggle"
+          onClick={() => {
+            if (showForm && !editingTask) {
+              closeAndClearForm();
+            } else {
+              setEditingTask(null);
+              setSelectedItemId("");
+              setTitle("");
+              setFrequencyOption(FREQUENCY_PRESETS[0]);
+              setCustomFrequency("");
+              setShowForm(true);
+              setError("");
+            }
+          }}
+        >
+          {showForm && !editingTask ? "Close Form" : "+ Add Task"}
+        </button>
+      </div>
+
+      {error && <p className="error-message">{error}</p>}
+
+      {/* Collapsible Add / Edit Task Form */}
+      {showForm && (
+        <form className="task-form" onSubmit={handleSaveTask}>
+          <h3>{editingTask ? "Edit Routine" : "Add New Routine"}</h3>
+          <div className="task-form-row">
+            {items.length > 0 && !editingTask && (
+              <div className="form-field">
+                <label>Link Inventory Item (Optional): </label>
+                <select
+                  value={selectedItemId}
+                  onChange={handleSelectInventoryItem}
+                >
+                  <option value="">-- Custom Routine (No Link) --</option>
+                  {items.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name || item.title}
+                      {item.category ? ` (${item.category})` : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            <div className="form-field">
+              <label>Task Title: </label>
+              <input
+                type="text"
+                placeholder="e.g. Watering Routine"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+              />
+            </div>
+            <div className="form-field">
+              <label>Frequency: </label>
+              <select
+                value={frequencyOption}
+                onChange={handleFrequencySelectChange}
+              >
+                {FREQUENCY_PRESETS.map((preset) => (
+                  <option key={preset} value={preset}>
+                    {preset}
+                  </option>
+                ))}
+                <option value="Custom...">Custom...</option>
+              </select>
+              {frequencyOption === "Custom..." && (
+                <input
+                  type="text"
+                  placeholder="e.g. Every 3 days, Every 3 months"
+                  value={customFrequency}
+                  onChange={(e) => setCustomFrequency(e.target.value)}
+                  style={{ marginTop: "8px" }}
+                />
+              )}
+            </div>
+            <div className="task-form-buttons">
+              <button className="btn-submit" type="submit">
+                {editingTask ? "Update Task" : "Save Task"}
+              </button>
+              <button
+                type="button"
+                className="btn-cancel"
+                onClick={closeAndClearForm}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </form>
+      )}
+
+      {/* Recurring Routines cards list */}
+      {tasks.length === 0 ? (
+        <p className="empty-message">
+          No routines yet. Click &ldquo;+ Add Task&rdquo; above to schedule your
+          first routine!
+        </p>
+      ) : (
+        <div className="schedule-cards">
+          {tasks.map((item) => {
+            const schedule = getTaskScheduleInfo(item);
+            return (
+              <div
+                key={item.id}
+                id={`task-card-${item.id}`}
+                className={
+                  item.id === highlightedTaskId
+                    ? "schedule-card highlighted-task"
+                    : "schedule-card"
+                }
+              >
+                <h3>{item.title}</h3>
+                <p className="interval">
+                  <strong>Frequency:</strong> {item.frequency}
+                </p>
+                <p className="status">
+                  <strong>Status:</strong> {schedule.displayStatus}
+                </p>
+                <div className="card-actions">
+                  <button
+                    type="button"
+                    className="btn-mark-done"
+                    onClick={() => handleComplete(item)}
+                  >
+                    {schedule.isUpToDate ? "Log Again" : "Mark as Done"}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-edit-task"
+                    onClick={() => handleStartEdit(item)}
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-delete-task"
+                    onClick={() => handleDeleteTask(item.id)}
+                  >
+                    Delete
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Completion History card matching wireframe (task name left, Done Date right) */}
+      <div className="completion-history-card">
+        <h3>Completion History</h3>
+        {completionHistory.length === 0 ? (
+          <p className="empty-history-text">
+            No completed tasks logged yet. Click &ldquo;Mark as Done&rdquo; on a
+            routine above to log it here.
+          </p>
+        ) : (
+          <ul className="completion-history-list">
+            {completionHistory.map((entry) => (
+              <li key={entry.id} className="completion-history-row">
+                <span className="history-task-name">{entry.title}</span>
+                <span className="history-task-date">
+                  Done {entry.completedDate}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
       {/* General seasonal advice list */}
       <div className="seasonal-tips-section">
         <h3>Seasonal Lawn Care Tips 🍂🌱</h3>
