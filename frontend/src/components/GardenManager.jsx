@@ -1,10 +1,15 @@
 import { useState, useRef } from "react";
+import {
+  createGardenItem,
+  updateGardenItem,
+  deleteGardenItem,
+} from "../services/api.js";
 import { GardenForm } from "./GardenForm.jsx";
 import { GardenList } from "./GardenList.jsx";
 import "./GardenManager.css";
 
 // Parent manager component handling state management, search/category filtering, and CRUD operations
-export function GardenManager({ items, setItems }) {
+export function GardenManager({ currentUser, items, setItems }) {
   // Track item selected for edit mode
   const [editingItem, setEditingItem] = useState(null);
 
@@ -13,6 +18,7 @@ export function GardenManager({ items, setItems }) {
   const [category, setCategory] = useState("Lawn Zone");
   const [location, setLocation] = useState("");
   const [notes, setNotes] = useState("");
+  const [apiError, setApiError] = useState("");
 
   // Search filter and category filter states
   const [searchTerm, setSearchTerm] = useState("");
@@ -28,6 +34,7 @@ export function GardenManager({ items, setItems }) {
     setLocation("");
     setNotes("");
     setEditingItem(null);
+    setApiError("");
   };
 
   // Populates form fields with existing item data for editing
@@ -49,37 +56,45 @@ export function GardenManager({ items, setItems }) {
     clearForm();
   };
 
-  // Handles adding new items or updating existing items in parent state
-  const handleSaveItem = () => {
-    if (editingItem) {
-      // Update existing item
-      setItems((prevItems) =>
-        prevItems.map((item) =>
-          item.id === editingItem.id
-            ? { ...item, name, category, location, notes }
-            : item,
-        ),
-      );
-    } else {
-      // Create new item entry
-      const newItem = {
-        id: Date.now(),
-        name,
-        category,
-        location,
-        notes,
-      };
-      setItems((prevItems) => [...prevItems, newItem]);
-    }
+  // Handles adding new items or updating existing items in backend and parent state
+  const handleSaveItem = async () => {
+    setApiError("");
+    const itemData = { name, category, location, notes };
 
-    clearForm();
+    try {
+      if (editingItem) {
+        const updatedItem = await updateGardenItem(
+          currentUser.id,
+          editingItem.id,
+          itemData,
+        );
+        setItems((prevItems) =>
+          prevItems.map((item) =>
+            item.id === editingItem.id ? updatedItem : item,
+          ),
+        );
+      } else {
+        const createdItem = await createGardenItem(currentUser.id, itemData);
+        setItems((prevItems) => [...prevItems, createdItem]);
+      }
+
+      clearForm();
+    } catch (err) {
+      setApiError(err.message);
+    }
   };
 
-  // Deletes an item from state by ID and resets form if currently editing it
-  const handleDeleteItem = (id) => {
-    setItems((prevItems) => prevItems.filter((item) => item.id !== id));
-    if (editingItem && editingItem.id === id) {
-      clearForm();
+  // Deletes an item from backend and state by ID and resets form if currently editing it
+  const handleDeleteItem = async (id) => {
+    setApiError("");
+    try {
+      await deleteGardenItem(currentUser.id, id);
+      setItems((prevItems) => prevItems.filter((item) => item.id !== id));
+      if (editingItem && editingItem.id === id) {
+        clearForm();
+      }
+    } catch (err) {
+      setApiError(err.message);
     }
   };
 
@@ -97,6 +112,7 @@ export function GardenManager({ items, setItems }) {
   return (
     <section className="inventory-section">
       <h2>Garden & Property Inventory</h2>
+      {apiError && <p className="error-message">{apiError}</p>}
 
       <div className="inventory-layout">
         {/* Form container referenced for smooth scrolling */}
