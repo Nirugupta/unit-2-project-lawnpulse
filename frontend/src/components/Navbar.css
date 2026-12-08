@@ -72,3 +72,77 @@
     gap: 4px;
   }
 }
+
+/* User greeting and logout button alignment */
+/* Right-side wrapper separating links from auth buttons */
+.navbar-right {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+/* User greeting badge and logout button with clean spacing */
+.nav-user-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-left: 16px;
+  border-left: 1px solid var(--border-color);
+}
+
+.nav-user-greeting {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--primary-color);
+  background-color: #eef6ee;
+  padding: 5px 12px;
+  border-radius: 16px;
+}
+
+.btn-nav-logout {
+  background-color: transparent;
+  border: 1.5px solid var(--primary-color);
+  color: var(--primary-color);
+  padding: 6px 14px;
+  border-radius: 6px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-nav-logout:hover {
+  background-color: var(--primary-color);
+  color: #ffffff;
+}
+
+.btn-nav-login {
+  background-color: var(--primary-color);
+  color: #ffffff;
+  text-decoration: none;
+  padding: 7px 16px;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.nav-user-greeting {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--primary-color);
+}
+
+.btn-nav-logout {
+  background-color: transparent;
+  border: 1px solid var(--primary-color);
+  color: var(--primary-color);
+  padding: 4px 10px;
+  border-radius: 4px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-nav-logout:hover {
+  background-color: var(--primary-color);
+  color: #ffffff;
+}
