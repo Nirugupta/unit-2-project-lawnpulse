@@ -1,17 +1,21 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { fetchWeather } from "../services/api.js";
 import "./HomeDashboard.css";
 
-// Landing dashboard component displaying care reminders, quick stats overview, and navigation actions
+// Landing dashboard component displaying care reminders, quick stats overview, live weather, and navigation actions
 export function HomeDashboard({ currentUser, inventoryCount = 0, tasks = [] }) {
   // Remember banner dismissal across route navigation and page refreshes
   const [showBanner, setShowBanner] = useState(
     () => sessionStorage.getItem("lawnpulse_banner_dismissed") !== "true",
   );
 
+  // Live weather state for dashboard summary card
+  const [dashboardWeather, setDashboardWeather] = useState(null);
+  const [weatherLoading, setWeatherLoading] = useState(true);
+
   const displayName = currentUser?.username || currentUser?.name;
 
-  // --- ADD / REPLACE HERE (below displayName, above handleDismissBanner) ---
   const historyKey = currentUser ? `lawnpulse_history_${currentUser.id}` : null;
   const savedHistory = historyKey
     ? JSON.parse(localStorage.getItem(historyKey) || "[]")
@@ -42,7 +46,34 @@ export function HomeDashboard({ currentUser, inventoryCount = 0, tasks = [] }) {
     }
     return !task.status?.toLowerCase().includes("up to date");
   });
-  // --- END OF NEW BLOCK ---
+
+  // Fetch default location weather once on dashboard mount
+  useEffect(() => {
+    let active = true;
+
+    async function loadWeatherPreview() {
+      try {
+        setWeatherLoading(true);
+        const data = await fetchWeather("");
+        if (active) {
+          setDashboardWeather(data);
+        }
+      } catch {
+        if (active) {
+          setDashboardWeather(null);
+        }
+      } finally {
+        if (active) {
+          setWeatherLoading(false);
+        }
+      }
+    }
+
+    loadWeatherPreview();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleDismissBanner = () => {
     sessionStorage.setItem("lawnpulse_banner_dismissed", "true");
@@ -107,6 +138,39 @@ export function HomeDashboard({ currentUser, inventoryCount = 0, tasks = [] }) {
               : "Log in to view"}
           </p>
         </div>
+      </section>
+
+      {/* Compact live weather & mowing summary card */}
+      <section className="dashboard-weather-card">
+        <div className="dashboard-weather-top">
+          <div>
+            <h3>Today&apos;s Lawn Weather</h3>
+            {weatherLoading ? (
+              <p className="dashboard-weather-meta">
+                Loading live weather conditions...
+              </p>
+            ) : dashboardWeather ? (
+              <p className="dashboard-weather-meta">
+                <strong>{dashboardWeather.location}</strong> &bull;{" "}
+                {Math.round(dashboardWeather.temperatureF)}&deg;F &bull;{" "}
+                {dashboardWeather.condition}
+              </p>
+            ) : (
+              <p className="dashboard-weather-meta">
+                Live weather preview unavailable.
+              </p>
+            )}
+          </div>
+          <Link to="/planner" className="dashboard-weather-link">
+            Open Care Planner &rarr;
+          </Link>
+        </div>
+
+        {dashboardWeather?.mowingAdvice && (
+          <p className="dashboard-weather-advice">
+            {dashboardWeather.mowingAdvice}
+          </p>
+        )}
       </section>
 
       {/* Quick navigation link buttons */}
