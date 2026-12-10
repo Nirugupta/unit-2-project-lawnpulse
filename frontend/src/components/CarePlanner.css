@@ -157,3 +157,193 @@
   border: 2px solid var(--primary-color);
   background-color: #f3faf3;
 }
+
+/* Live Weather, 5-Day Forecast & Mowing Recommendation Card */
+.weather-section {
+  background-color: var(--card-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 20px;
+  margin-top: 18px;
+  margin-bottom: 20px;
+}
+
+.weather-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.weather-header h3 {
+  color: var(--primary-color);
+  margin: 0;
+}
+
+.weather-updated {
+  display: block;
+  font-size: 0.82rem;
+  color: #666666;
+  margin-top: 2px;
+}
+
+.weather-search-form {
+  display: flex;
+  gap: 8px;
+  flex: 1 1 280px;
+  max-width: 380px;
+}
+
+.weather-search-form input {
+  flex: 1;
+  padding: 8px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  font-size: 0.9rem;
+}
+
+.weather-search-form button {
+  background-color: var(--primary-color);
+  color: #ffffff;
+  border: none;
+  border-radius: 6px;
+  padding: 8px 14px;
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.weather-search-form button:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.weather-error {
+  color: #dc2626;
+  font-size: 0.9rem;
+  margin-bottom: 12px;
+}
+
+/* Current weather summary strip */
+.current-weather-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 16px;
+  background-color: #f8faf8;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  margin-bottom: 14px;
+}
+
+.current-weather-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.weather-big-icon {
+  font-size: 2.2rem;
+  line-height: 1;
+}
+
+.weather-temp {
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: var(--text-dark);
+  line-height: 1.1;
+}
+
+.weather-location-label {
+  font-size: 0.92rem;
+  color: #555555;
+  margin-top: 2px;
+}
+
+.current-weather-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 20px;
+  font-size: 0.9rem;
+  color: var(--text-dark);
+}
+
+/* Mowing recommendation banner */
+.recommendation-box {
+  border-radius: 6px;
+  padding: 12px 14px;
+  margin-bottom: 16px;
+  font-size: 0.95rem;
+  border-left: 4px solid var(--primary-color);
+  background-color: #f3faf3;
+  color: var(--text-dark);
+}
+
+.recommendation-box p {
+  margin: 0;
+}
+
+.recommendation-box.category-rainy {
+  border-left-color: #2563eb;
+  background-color: #eff6ff;
+}
+
+.recommendation-box.category-extreme-heat {
+  border-left-color: #ea580c;
+  background-color: #fff7ed;
+}
+
+/* 5-Day Forecast grid */
+.forecast-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 10px;
+}
+
+.forecast-card {
+  background-color: #f9fafb;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  padding: 10px 8px;
+  text-align: center;
+}
+
+.forecast-day {
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--text-dark);
+}
+
+.forecast-icon {
+  font-size: 1.4rem;
+  margin: 6px 0;
+}
+
+.forecast-condition {
+  font-size: 0.82rem;
+  color: #555555;
+  margin-bottom: 4px;
+}
+
+.forecast-temps {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.temp-high {
+  color: var(--text-dark);
+}
+
+.temp-low {
+  color: #666666;
+}
+
+.forecast-rain {
+  font-size: 0.8rem;
+  color: #2563eb;
+  margin-top: 4px;
+}
