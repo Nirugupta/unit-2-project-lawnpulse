@@ -6,6 +6,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+
+import java.net.URI;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
@@ -42,8 +44,8 @@ public class WeatherService {
 
         try {
             // 1. Fetch current weather
-            String encodedCity = city.replace(" ", "%20");
-            String currentUrl = baseUrl + "/weather?q=" + encodedCity + "&units=imperial&appid=" + apiKey;
+            String encodedCity = city.trim().replace(" ", "%20");
+            URI currentUrl = URI.create(baseUrl + "/weather?q=" + encodedCity + "&units=imperial&appid=" + apiKey);
             String currentJson = restClient.get().uri(currentUrl).retrieve().body(String.class);
             JsonNode currentData = objectMapper.readTree(currentJson);
 
@@ -59,7 +61,7 @@ public class WeatherService {
             String condition = currentData.path("weather").path(0).path("main").asText("Clear");
 
             // 2. Fetch 5-day / 3-hour forecast and group by date
-            String forecastUrl = baseUrl + "/forecast?q=" + encodedCity + "&units=imperial&appid=" + apiKey;
+            URI forecastUrl = URI.create(baseUrl + "/forecast?q=" + encodedCity + "&units=imperial&appid=" + apiKey);
             String forecastJson = restClient.get().uri(forecastUrl).retrieve().body(String.class);
             JsonNode forecastData = objectMapper.readTree(forecastJson);
 

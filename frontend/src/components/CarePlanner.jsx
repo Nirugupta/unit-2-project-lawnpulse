@@ -5,6 +5,7 @@ import {
   updateCareTask,
   completeCareTask,
   deleteCareTask,
+  fetchWeather,
 } from "../services/api.js";
 import "./CarePlanner.css";
 
@@ -73,9 +74,72 @@ export function CarePlanner({ currentUser, tasks, setTasks, items = [] }) {
     return saved ? JSON.parse(saved) : [];
   });
 
-  // State storing currently selected weather filter
-  const [weatherCondition, setWeatherCondition] = useState("Sunny");
+  // Live weather state
+  const [weather, setWeather] = useState(null);
+  const [locationInput, setLocationInput] = useState("");
+  const [weatherLoading, setWeatherLoading] = useState(true);
+  const [weatherError, setWeatherError] = useState("");
 
+  // Loads live weather on initial mount (uses backend default location when location is empty)
+  useEffect(() => {
+    let isMounted = true;
+
+    async function loadInitialWeather() {
+      try {
+        setWeatherLoading(true);
+        setWeatherError("");
+        const data = await fetchWeather("");
+        if (isMounted) {
+          setWeather(data);
+          setLocationInput(data.location || "");
+        }
+      } catch (err) {
+        if (isMounted) {
+          setWeatherError(err.message || "Unable to load live weather.");
+        }
+      } finally {
+        if (isMounted) {
+          setWeatherLoading(false);
+        }
+      }
+    }
+
+    loadInitialWeather();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  // Fetches live weather when the user searches a new city/location
+  const handleWeatherSearch = async (e) => {
+    e.preventDefault();
+    try {
+      setWeatherLoading(true);
+      setWeatherError("");
+      const data = await fetchWeather(locationInput);
+      setWeather(data);
+      if (data.location) {
+        setLocationInput(data.location);
+      }
+    } catch (err) {
+      setWeatherError(
+        err.message || "Unable to fetch weather for that location.",
+      );
+    } finally {
+      setWeatherLoading(false);
+    }
+  };
+
+  // Helper to pick an emoji icon for OpenWeatherMap condition labels
+  const getWeatherIcon = (condition = "") => {
+    const text = condition.toLowerCase();
+    if (text.includes("rain") || text.includes("drizzle")) return "🌧️";
+    if (text.includes("thunder") || text.includes("storm")) return "⛈️";
+    if (text.includes("snow")) return "❄️";
+    if (text.includes("cloud")) return "⛅";
+    if (text.includes("heat")) return "🔥";
+    return "☀️";
+  };
   const formRef = useRef(null);
 
   // Smoothly scroll to the target task card when arriving from a dashboard reminder link
@@ -280,41 +344,117 @@ export function CarePlanner({ currentUser, tasks, setTasks, items = [] }) {
       </p>
 
       {/* Interactive weather selection and advice box (will connect to Live Weather API on next branch) */}
+      {/* Live weather, 5-day forecast, and mowing recommendation */}
       <div className="weather-section">
-        <h3>Weather & Mowing Recommendation ☀️</h3>
-        <div className="weather-selector">
-          <label>Select Current Weather: </label>
-          <select
-            value={weatherCondition}
-            onChange={(e) => setWeatherCondition(e.target.value)}
-          >
-            <option value="Sunny">Sunny ☀️</option>
-            <option value="Rainy">Rainy 🌧️</option>
-            <option value="Extreme Heat">Extreme Heat 🔥</option>
-          </select>
-        </div>
-        <div className="recommendation-box">
-          {weatherCondition === "Sunny" && (
-            <p>
-              ✅ <strong>Great day to mow!</strong> Dry conditions ensure a
-              clean, sharp cut.
-            </p>
-          )}
-          {weatherCondition === "Rainy" && (
-            <p>
-              ⚠️ <strong>Skip mowing today.</strong> Mowing wet grass can damage
-              the lawn and clump turf.
-            </p>
-          )}
-          {weatherCondition === "Extreme Heat" && (
-            <p>
-              ⚠️ <strong>Mow in the early morning or evening.</strong> Avoid
-              mowing during mid-day heat stress.
-            </p>
-          )}
-        </div>
-      </div>
+        <div className="weather-header">
+          <div>
+            <h3>Weather &amp; Mowing Recommendation 🌤️</h3>
+            {weather?.updatedAt && (
+              <span className="weather-updated">
+                Updated at {weather.updatedAt}
+              </span>
+            )}
+          </div>
 
+          <form className="weather-search-form" onSubmit={handleWeatherSearch}>
+            <input
+              type="text"
+              placeholder="City or ZIP (e.g. 63366 or Chicago,IL,US)"
+              value={locationInput}
+              onChange={(e) => setLocationInput(e.target.value)}
+              aria-label="City name or ZIP code"
+            />
+            <button type="submit" disabled={weatherLoading}>
+              {weatherLoading ? "Loading..." : "Update"}
+            </button>
+          </form>
+        </div>
+
+        {weatherError && <p className="weather-error">{weatherError}</p>}
+
+        {weather && (
+          <>
+            {/* Current weather summary */}
+            <div className="current-weather-bar">
+              <div className="current-weather-main">
+                <span className="weather-big-icon">
+                  {getWeatherIcon(weather.condition)}
+                </span>
+                <div>
+                  <div className="weather-temp">
+                    {Math.round(weather.temperatureF)}°F
+                  </div>
+                  <div className="weather-location-label">
+                    {weather.location} &bull; {weather.condition}
+                  </div>
+                </div>
+              </div>
+
+              <div className="current-weather-metrics">
+                <span>
+                  <strong>Feels Like:</strong> {Math.round(weather.feelsLikeF)}
+                  °F
+                </span>
+                <span>
+                  <strong>Humidity:</strong> {weather.humidity}%
+                </span>
+                <span>
+                  <strong>Wind:</strong> {weather.windMph} mph
+                </span>
+                <span>
+                  <strong>Rain Chance:</strong> {weather.precipitationChance}%
+                </span>
+              </div>
+            </div>
+
+            {/* Mowing recommendation banner */}
+            <div
+              className={`recommendation-box category-${(
+                weather.mowingCategory || "sunny"
+              )
+                .toLowerCase()
+                .replace(/\s+/g, "-")}`}
+            >
+              <p>
+                {weather.mowingCategory === "Sunny" ? "✅ " : "⚠️ "}
+                {weather.mowingAdvice}
+              </p>
+            </div>
+
+            {/* 5-Day Forecast strip */}
+            {Array.isArray(weather.forecast) && weather.forecast.length > 0 && (
+              <div className="forecast-grid">
+                {weather.forecast.map((dayItem, index) => (
+                  <div
+                    key={`${dayItem.day}-${index}`}
+                    className="forecast-card"
+                  >
+                    <div className="forecast-day">{dayItem.day}</div>
+                    <div className="forecast-icon">
+                      {getWeatherIcon(dayItem.condition)}
+                    </div>
+                    <div className="forecast-condition">
+                      {dayItem.condition}
+                    </div>
+                    <div className="forecast-temps">
+                      <span className="temp-high">
+                        {Math.round(dayItem.highF)}°
+                      </span>
+                      {" / "}
+                      <span className="temp-low">
+                        {Math.round(dayItem.lowF)}°
+                      </span>
+                    </div>
+                    <div className="forecast-rain">
+                      💧 {dayItem.precipitationChance}%
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      </div>
       {/* Right-aligned + Add Task button matching wireframe */}
       <div className="add-task-bar" ref={formRef}>
         <button

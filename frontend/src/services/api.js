@@ -154,3 +154,13 @@ export async function deleteCareTask(userId, taskId) {
     throw new Error("Failed to delete care task.");
   }
 }
+// Weather API call
+export async function fetchWeather(location = "") {
+  const cleaned = location.trim();
+  const query = cleaned ? `?location=${cleaned.replace(/\s+/g, "%20")}` : "";
+  const response = await fetch(`${API_BASE_URL}/weather${query}`);
+  if (!response.ok) {
+    throw new Error("Failed to load weather data.");
+  }
+  return response.json();
+}
