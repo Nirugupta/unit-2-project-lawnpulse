@@ -4,23 +4,33 @@
   margin: 0 auto;
   padding: 24px;
 }
-/* Header section styles */
-.about-header {
+
+/* Top hero card matching wireframe */
+.about-header-card {
+  background-color: #f3faf3;
+  border: 1px solid var(--border-color, #e0e0e0);
+  border-radius: 8px;
+  padding: 24px 28px;
   text-align: center;
-  margin-bottom: 32px;
+  margin-bottom: 20px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.04);
 }
+
 /* Main title styling */
-.about-header h1 {
+.about-header-card h1 {
   color: var(--primary-color, #2e7d32);
-  font-size: clamp(1.8rem, 4vw, 2.2rem);
-  margin-bottom: 12px;
+  font-size: clamp(1.6rem, 3.5vw, 2rem);
+  margin-bottom: 10px;
 }
+
 /* Intro paragraph styling */
-.about-header p {
+.about-header-card p {
   color: var(--text-dark, #333);
-  font-size: 1.1rem;
+  font-size: 1.02rem;
   line-height: 1.6;
+  margin: 0;
 }
+
 /* Card box style for each section */
 .about-section {
   background-color: var(--card-bg, #ffffff);
@@ -30,23 +40,29 @@
   margin-bottom: 20px;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
 }
+
 /* Section heading titles */
 .about-section h2 {
   color: var(--primary-color, #2e7d32);
-  font-size: 1.3rem;
-  margin-bottom: 12px;
+  font-size: 1.25rem;
+  margin-bottom: 10px;
 }
+
 /* Text line spacing inside sections */
 .about-section p {
   line-height: 1.6;
   color: var(--text-dark, #444);
+  margin: 0;
 }
+
 /* Bullet list spacing */
 .about-list {
   padding-left: 20px;
-  line-height: 1.8;
+  line-height: 1.75;
+  margin: 0;
 }
+
 /* Spacing between list items */
 .about-list li {
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
