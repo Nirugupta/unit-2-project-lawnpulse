@@ -79,6 +79,7 @@ export function CarePlanner({ currentUser, tasks, setTasks, items = [] }) {
   const [locationInput, setLocationInput] = useState("");
   const [weatherLoading, setWeatherLoading] = useState(true);
   const [weatherError, setWeatherError] = useState("");
+  const [confirmClear, setConfirmClear] = useState(false);
 
   // Loads live weather on initial mount (uses backend default location when location is empty)
   useEffect(() => {
@@ -169,10 +170,39 @@ export function CarePlanner({ currentUser, tasks, setTasks, items = [] }) {
       const nextDueDate = new Date(latestEntry.completedTimestamp);
       nextDueDate.setDate(nextDueDate.getDate() + intervalDays);
 
-      const isDueAgain = nowMs >= nextDueDate.getTime();
+      const msPerDay = 1000 * 60 * 60 * 24;
+      // Compare calendar days (start of day) so a task due yesterday shows "1 day overdue"
+      const startOfToday = new Date(nowMs);
+      startOfToday.setHours(0, 0, 0, 0);
+
+      const startOfDueDay = new Date(nextDueDate);
+      startOfDueDay.setHours(0, 0, 0, 0);
+
+      const daysOverdue = Math.floor((startOfToday - startOfDueDay) / msPerDay);
+
+      if (daysOverdue > 0) {
+        return {
+          isUpToDate: false,
+          daysOverdue,
+          displayStatus:
+            daysOverdue === 1
+              ? "1 day overdue ⚠️"
+              : `${daysOverdue} days overdue ⚠️`,
+        };
+      }
+
+      if (daysOverdue === 0) {
+        return {
+          isUpToDate: false,
+          daysOverdue: 0,
+          displayStatus: "Due Today 💧",
+        };
+      }
+
       return {
-        isUpToDate: !isDueAgain,
-        displayStatus: isDueAgain ? "Due Today 💧" : "Up to date 🌿",
+        isUpToDate: true,
+        daysOverdue: 0,
+        displayStatus: "Up to date 🌿",
       };
     }
 
@@ -180,12 +210,14 @@ export function CarePlanner({ currentUser, tasks, setTasks, items = [] }) {
     if (backendUpToDate) {
       return {
         isUpToDate: true,
+        daysOverdue: 0,
         displayStatus: "Up to date 🌿",
       };
     }
 
     return {
       isUpToDate: false,
+      daysOverdue: 0,
       displayStatus: task.status || "Due Today 💧",
     };
   };
@@ -321,6 +353,12 @@ export function CarePlanner({ currentUser, tasks, setTasks, items = [] }) {
     } catch (err) {
       setError(err.message);
     }
+  };
+
+  const handleClearHistory = () => {
+    if (!currentUser) return;
+    localStorage.removeItem(`lawnpulse_history_${currentUser.id}`);
+    setCompletionHistory([]);
   };
 
   // Permanently deletes a recurring routine
@@ -608,7 +646,41 @@ export function CarePlanner({ currentUser, tasks, setTasks, items = [] }) {
 
       {/* Completion History card matching wireframe (task name left, Done Date right) */}
       <div className="completion-history-card">
-        <h3>Completion History</h3>
+        <div className="history-card-header">
+          <h3>Completion History</h3>
+          {completionHistory.length > 0 &&
+            (!confirmClear ? (
+              <button
+                type="button"
+                className="btn-clear-history"
+                onClick={() => setConfirmClear(true)}
+              >
+                Clear History
+              </button>
+            ) : (
+              <div className="clear-confirm-actions">
+                <span className="clear-confirm-text">Clear all?</span>
+                <button
+                  type="button"
+                  className="btn-clear-history"
+                  onClick={() => {
+                    handleClearHistory();
+                    setConfirmClear(false);
+                  }}
+                >
+                  Yes, Clear
+                </button>
+                <button
+                  type="button"
+                  className="btn-cancel-clear"
+                  onClick={() => setConfirmClear(false)}
+                >
+                  Cancel
+                </button>
+              </div>
+            ))}
+        </div>
+
         {completionHistory.length === 0 ? (
           <p className="empty-history-text">
             No completed tasks logged yet. Click &ldquo;Mark as Done&rdquo; on a

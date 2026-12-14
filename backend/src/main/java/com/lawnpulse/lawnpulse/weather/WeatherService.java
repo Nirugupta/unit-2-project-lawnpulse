@@ -148,6 +148,12 @@ public class WeatherService {
     }
 
     private String determineCategory(String condition, double tempF) {
+        if (condition.equalsIgnoreCase("Snow")
+                || condition.equalsIgnoreCase("Sleet")
+                || condition.equalsIgnoreCase("Blizzard")
+                || tempF <= 40.0) {
+            return "Cold / Snow";
+        }
         if (condition.equalsIgnoreCase("Rain")
                 || condition.equalsIgnoreCase("Drizzle")
                 || condition.equalsIgnoreCase("Thunderstorm")) {
@@ -160,6 +166,9 @@ public class WeatherService {
     }
 
     private String buildMowingAdvice(String category, List<ForecastDay> forecast) {
+        if ("Cold / Snow".equals(category)) {
+            return "Hold off on mowing. Cold or snowy conditions keep grass dormant and can damage frozen turf.";
+        }
         if ("Rainy".equals(category)) {
             return "Skip mowing today. Mowing wet grass can damage the lawn and clump turf.";
         }
@@ -167,13 +176,15 @@ public class WeatherService {
             return "Mow in the early morning or evening. Avoid mowing during mid-day heat stress.";
         }
 
-        // Check upcoming days for rain to give proactive advice
+        // Check upcoming days for rain or snow to give proactive advice
         for (int i = 1; i < forecast.size(); i++) {
             ForecastDay upcoming = forecast.get(i);
-            if (upcoming.getCondition().equalsIgnoreCase("Rain")
-                    || upcoming.getCondition().equalsIgnoreCase("Thunderstorm")
+            String upcomingCond = upcoming.getCondition() != null ? upcoming.getCondition().toLowerCase() : "";
+            if (upcomingCond.contains("rain")
+                    || upcomingCond.contains("thunderstorm")
+                    || upcomingCond.contains("snow")
                     || upcoming.getPrecipitationChance() >= 50) {
-                return "Great day to mow! Dry conditions ensure a clean, sharp cut. Rain is expected "
+                return "Great day to mow! Dry conditions ensure a clean, sharp cut. Precipitation is expected "
                         + upcoming.getDay() + ", so mow before then.";
             }
         }

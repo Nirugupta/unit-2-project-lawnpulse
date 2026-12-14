@@ -1,17 +1,21 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { fetchWeather } from "../services/api.js";
 import "./HomeDashboard.css";
 
-// Landing dashboard component displaying care reminders, quick stats overview, and navigation actions
+// Landing dashboard component displaying care reminders, quick stats overview, live weather, and navigation actions
 export function HomeDashboard({ currentUser, inventoryCount = 0, tasks = [] }) {
   // Remember banner dismissal across route navigation and page refreshes
   const [showBanner, setShowBanner] = useState(
     () => sessionStorage.getItem("lawnpulse_banner_dismissed") !== "true",
   );
 
+  // Live weather state for dashboard summary card
+  const [dashboardWeather, setDashboardWeather] = useState(null);
+  const [weatherLoading, setWeatherLoading] = useState(true);
+
   const displayName = currentUser?.username || currentUser?.name;
 
-  // --- ADD / REPLACE HERE (below displayName, above handleDismissBanner) ---
   const historyKey = currentUser ? `lawnpulse_history_${currentUser.id}` : null;
   const savedHistory = historyKey
     ? JSON.parse(localStorage.getItem(historyKey) || "[]")
@@ -32,17 +36,80 @@ export function HomeDashboard({ currentUser, inventoryCount = 0, tasks = [] }) {
     return 7;
   };
 
-  // Filter active (due) tasks based on completion timestamp + frequency
-  const activeTasks = tasks.filter((task) => {
-    const latest = savedHistory.find((entry) => entry.taskId === task.id);
-    if (latest) {
-      const nextDue = new Date(latest.completedTimestamp);
-      nextDue.setDate(nextDue.getDate() + getFrequencyDays(task.frequency));
-      return new Date() >= nextDue;
+  function getOverdueDays(completedTimestamp, frequency) {
+    const intervalDays = getFrequencyDays(frequency);
+    const nextDueDate = new Date(completedTimestamp);
+    nextDueDate.setDate(nextDueDate.getDate() + intervalDays);
+
+    const msPerDay = 1000 * 60 * 60 * 24;
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+
+    const startOfDueDay = new Date(nextDueDate);
+    startOfDueDay.setHours(0, 0, 0, 0);
+
+    return Math.floor((startOfToday - startOfDueDay) / msPerDay);
+  }
+
+  // Compute effective status and filter active (due) tasks cleanly
+  const activeTasks = tasks
+    .map((task) => {
+      const latest = savedHistory.find((entry) => entry.taskId === task.id);
+      if (latest) {
+        const overdueDays = getOverdueDays(
+          latest.completedTimestamp,
+          task.frequency,
+        );
+        const isDueAgain = overdueDays >= 0;
+        const effectiveStatus =
+          overdueDays > 0
+            ? overdueDays === 1
+              ? "1 day overdue"
+              : `${overdueDays} days overdue`
+            : "Due Today";
+
+        return {
+          ...task,
+          effectiveStatus,
+          isDue: isDueAgain,
+        };
+      }
+      const isUpToDate = task.status?.toLowerCase().includes("up to date");
+      return {
+        ...task,
+        effectiveStatus: task.status || "Due Today",
+        isDue: !isUpToDate,
+      };
+    })
+    .filter((task) => task.isDue);
+
+  // Fetch default location weather once on dashboard mount
+  useEffect(() => {
+    let active = true;
+
+    async function loadWeatherPreview() {
+      try {
+        setWeatherLoading(true);
+        const data = await fetchWeather("");
+        if (active) {
+          setDashboardWeather(data);
+        }
+      } catch {
+        if (active) {
+          setDashboardWeather(null);
+        }
+      } finally {
+        if (active) {
+          setWeatherLoading(false);
+        }
+      }
     }
-    return !task.status?.toLowerCase().includes("up to date");
-  });
-  // --- END OF NEW BLOCK ---
+
+    loadWeatherPreview();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleDismissBanner = () => {
     sessionStorage.setItem("lawnpulse_banner_dismissed", "true");
@@ -74,7 +141,7 @@ export function HomeDashboard({ currentUser, inventoryCount = 0, tasks = [] }) {
                   className="reminder-task-link"
                 >
                   <strong>{task.title}</strong> — {task.frequency} (
-                  {task.status})
+                  {task.effectiveStatus})
                 </Link>
               </li>
             ))}
@@ -107,6 +174,39 @@ export function HomeDashboard({ currentUser, inventoryCount = 0, tasks = [] }) {
               : "Log in to view"}
           </p>
         </div>
+      </section>
+
+      {/* Compact live weather & mowing summary card */}
+      <section className="dashboard-weather-card">
+        <div className="dashboard-weather-top">
+          <div>
+            <h3>Today&apos;s Lawn Weather</h3>
+            {weatherLoading ? (
+              <p className="dashboard-weather-meta">
+                Loading live weather conditions...
+              </p>
+            ) : dashboardWeather ? (
+              <p className="dashboard-weather-meta">
+                <strong>{dashboardWeather.location}</strong> &bull;{" "}
+                {Math.round(dashboardWeather.temperatureF)}&deg;F &bull;{" "}
+                {dashboardWeather.condition}
+              </p>
+            ) : (
+              <p className="dashboard-weather-meta">
+                Live weather preview unavailable.
+              </p>
+            )}
+          </div>
+          <Link to="/planner" className="dashboard-weather-link">
+            Open Care Planner &rarr;
+          </Link>
+        </div>
+
+        {dashboardWeather?.mowingAdvice && (
+          <p className="dashboard-weather-advice">
+            {dashboardWeather.mowingAdvice}
+          </p>
+        )}
       </section>
 
       {/* Quick navigation link buttons */}

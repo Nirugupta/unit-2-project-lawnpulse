@@ -120,3 +120,51 @@
   color: var(--primary-color);
   text-decoration: underline;
 }
+/* Live weather preview card on HomeDashboard */
+.dashboard-weather-card {
+  background-color: var(--card-bg, #ffffff);
+  border: 1px solid var(--border-color, #ddd);
+  border-radius: 8px;
+  padding: 18px 20px;
+  margin-bottom: 32px;
+}
+
+.dashboard-weather-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.dashboard-weather-card h3 {
+  color: var(--primary-color, #2e7d32);
+  margin: 0 0 4px;
+}
+
+.dashboard-weather-meta {
+  margin: 0;
+  color: var(--text-dark, #333);
+  font-size: 0.95rem;
+}
+
+.dashboard-weather-link {
+  color: var(--primary-color, #2e7d32);
+  font-weight: 600;
+  text-decoration: none;
+  font-size: 0.92rem;
+}
+
+.dashboard-weather-link:hover {
+  text-decoration: underline;
+}
+
+.dashboard-weather-advice {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background-color: #f3faf3;
+  border-left: 4px solid var(--primary-color, #2e7d32);
+  color: var(--text-dark, #333);
+  font-size: 0.92rem;
+}
