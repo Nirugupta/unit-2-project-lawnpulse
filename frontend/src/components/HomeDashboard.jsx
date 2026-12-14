@@ -36,16 +36,28 @@ export function HomeDashboard({ currentUser, inventoryCount = 0, tasks = [] }) {
     return 7;
   };
 
-  // Filter active (due) tasks based on completion timestamp + frequency
-  const activeTasks = tasks.filter((task) => {
-    const latest = savedHistory.find((entry) => entry.taskId === task.id);
-    if (latest) {
-      const nextDue = new Date(latest.completedTimestamp);
-      nextDue.setDate(nextDue.getDate() + getFrequencyDays(task.frequency));
-      return new Date() >= nextDue;
-    }
-    return !task.status?.toLowerCase().includes("up to date");
-  });
+  // Compute effective status and filter active (due) tasks cleanly
+  const activeTasks = tasks
+    .map((task) => {
+      const latest = savedHistory.find((entry) => entry.taskId === task.id);
+      if (latest) {
+        const nextDue = new Date(latest.completedTimestamp);
+        nextDue.setDate(nextDue.getDate() + getFrequencyDays(task.frequency));
+        const isDueAgain = new Date() >= nextDue;
+        return {
+          ...task,
+          effectiveStatus: isDueAgain ? "Due Today" : "Up to date",
+          isDue: isDueAgain,
+        };
+      }
+      const isUpToDate = task.status?.toLowerCase().includes("up to date");
+      return {
+        ...task,
+        effectiveStatus: task.status || "Due Today",
+        isDue: !isUpToDate,
+      };
+    })
+    .filter((task) => task.isDue);
 
   // Fetch default location weather once on dashboard mount
   useEffect(() => {
@@ -105,7 +117,7 @@ export function HomeDashboard({ currentUser, inventoryCount = 0, tasks = [] }) {
                   className="reminder-task-link"
                 >
                   <strong>{task.title}</strong> — {task.frequency} (
-                  {task.status})
+                  {task.effectiveStatus})
                 </Link>
               </li>
             ))}
