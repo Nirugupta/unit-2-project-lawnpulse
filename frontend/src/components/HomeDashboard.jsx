@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { fetchWeather } from "../services/api.js";
+import { getOverdueDays } from "../utils/scheduleUtils.js";
 import "./HomeDashboard.css";
 
 // Landing dashboard component displaying care reminders, quick stats overview, live weather, and navigation actions
@@ -20,36 +21,6 @@ export function HomeDashboard({ currentUser, inventoryCount = 0, tasks = [] }) {
   const savedHistory = historyKey
     ? JSON.parse(localStorage.getItem(historyKey) || "[]")
     : [];
-
-  const getFrequencyDays = (freq = "") => {
-    const text = freq.toLowerCase();
-    if (text.includes("other day") || text.includes("2 day")) return 2;
-    if (
-      text.includes("24 hour") ||
-      text.includes("every day") ||
-      text.includes("daily")
-    )
-      return 1;
-    if (text.includes("biweekly") || text.includes("2 week")) return 14;
-    if (text.includes("weekly") || text.includes("every week")) return 7;
-    if (text.includes("month")) return 30;
-    return 7;
-  };
-
-  function getOverdueDays(completedTimestamp, frequency) {
-    const intervalDays = getFrequencyDays(frequency);
-    const nextDueDate = new Date(completedTimestamp);
-    nextDueDate.setDate(nextDueDate.getDate() + intervalDays);
-
-    const msPerDay = 1000 * 60 * 60 * 24;
-    const startOfToday = new Date();
-    startOfToday.setHours(0, 0, 0, 0);
-
-    const startOfDueDay = new Date(nextDueDate);
-    startOfDueDay.setHours(0, 0, 0, 0);
-
-    return Math.floor((startOfToday - startOfDueDay) / msPerDay);
-  }
 
   // Compute effective status and filter active (due) tasks cleanly
   const activeTasks = tasks
