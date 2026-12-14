@@ -8,6 +8,7 @@ import {
   fetchWeather,
 } from "../services/api.js";
 import "./CarePlanner.css";
+import { getOverdueDays } from "../utils/scheduleUtils.js";
 
 const FREQUENCY_PRESETS = [
   "Every 24 hours",
@@ -16,29 +17,6 @@ const FREQUENCY_PRESETS = [
   "Every 2 weeks",
   "Monthly",
 ];
-
-// Converts frequency text (e.g. "Every 24 hours", "Every 2 weeks", "Every 3 months") into number of days
-function getFrequencyDays(frequencyText = "") {
-  const text = frequencyText.toLowerCase().trim();
-  const monthsMatch = text.match(/(\d+)\s*month/);
-  if (monthsMatch) return Number(monthsMatch[1]) * 30;
-
-  const weeksMatch = text.match(/(\d+)\s*week/);
-  if (weeksMatch) return Number(weeksMatch[1]) * 7;
-
-  const daysMatch = text.match(/(\d+)\s*day/);
-  if (daysMatch) return Number(daysMatch[1]);
-
-  const hoursMatch = text.match(/(\d+)\s*hour/);
-  if (hoursMatch) return Math.max(1, Math.round(Number(hoursMatch[1]) / 24));
-
-  if (text.includes("other day")) return 2;
-  if (text.includes("every day") || text.includes("daily")) return 1;
-  if (text.includes("biweekly") || text.includes("bi-weekly")) return 14;
-  if (text.includes("weekly")) return 7;
-  if (text.includes("monthly")) return 30;
-  return 7;
-}
 
 // Formats date like "Dec 8" to match wireframe Completion History
 function formatShortDate(dateObj) {
@@ -164,21 +142,13 @@ export function CarePlanner({ currentUser, tasks, setTasks, items = [] }) {
     const latestEntry = completionHistory.find(
       (entry) => entry.taskId === task.id,
     );
-    const intervalDays = getFrequencyDays(task.frequency);
 
     if (latestEntry) {
-      const nextDueDate = new Date(latestEntry.completedTimestamp);
-      nextDueDate.setDate(nextDueDate.getDate() + intervalDays);
-
-      const msPerDay = 1000 * 60 * 60 * 24;
-      // Compare calendar days (start of day) so a task due yesterday shows "1 day overdue"
-      const startOfToday = new Date(nowMs);
-      startOfToday.setHours(0, 0, 0, 0);
-
-      const startOfDueDay = new Date(nextDueDate);
-      startOfDueDay.setHours(0, 0, 0, 0);
-
-      const daysOverdue = Math.floor((startOfToday - startOfDueDay) / msPerDay);
+      const daysOverdue = getOverdueDays(
+        latestEntry.completedTimestamp,
+        task.frequency,
+        nowMs,
+      );
 
       if (daysOverdue > 0) {
         return {
