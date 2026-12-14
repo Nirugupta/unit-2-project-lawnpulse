@@ -36,17 +36,41 @@ export function HomeDashboard({ currentUser, inventoryCount = 0, tasks = [] }) {
     return 7;
   };
 
+  function getOverdueDays(completedTimestamp, frequency) {
+    const intervalDays = getFrequencyDays(frequency);
+    const nextDueDate = new Date(completedTimestamp);
+    nextDueDate.setDate(nextDueDate.getDate() + intervalDays);
+
+    const msPerDay = 1000 * 60 * 60 * 24;
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+
+    const startOfDueDay = new Date(nextDueDate);
+    startOfDueDay.setHours(0, 0, 0, 0);
+
+    return Math.floor((startOfToday - startOfDueDay) / msPerDay);
+  }
+
   // Compute effective status and filter active (due) tasks cleanly
   const activeTasks = tasks
     .map((task) => {
       const latest = savedHistory.find((entry) => entry.taskId === task.id);
       if (latest) {
-        const nextDue = new Date(latest.completedTimestamp);
-        nextDue.setDate(nextDue.getDate() + getFrequencyDays(task.frequency));
-        const isDueAgain = new Date() >= nextDue;
+        const overdueDays = getOverdueDays(
+          latest.completedTimestamp,
+          task.frequency,
+        );
+        const isDueAgain = overdueDays >= 0;
+        const effectiveStatus =
+          overdueDays > 0
+            ? overdueDays === 1
+              ? "1 day overdue"
+              : `${overdueDays} days overdue`
+            : "Due Today";
+
         return {
           ...task,
-          effectiveStatus: isDueAgain ? "Due Today" : "Up to date",
+          effectiveStatus,
           isDue: isDueAgain,
         };
       }
