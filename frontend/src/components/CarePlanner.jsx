@@ -170,10 +170,39 @@ export function CarePlanner({ currentUser, tasks, setTasks, items = [] }) {
       const nextDueDate = new Date(latestEntry.completedTimestamp);
       nextDueDate.setDate(nextDueDate.getDate() + intervalDays);
 
-      const isDueAgain = nowMs >= nextDueDate.getTime();
+      const msPerDay = 1000 * 60 * 60 * 24;
+      // Compare calendar days (start of day) so a task due yesterday shows "1 day overdue"
+      const startOfToday = new Date(nowMs);
+      startOfToday.setHours(0, 0, 0, 0);
+
+      const startOfDueDay = new Date(nextDueDate);
+      startOfDueDay.setHours(0, 0, 0, 0);
+
+      const daysOverdue = Math.floor((startOfToday - startOfDueDay) / msPerDay);
+
+      if (daysOverdue > 0) {
+        return {
+          isUpToDate: false,
+          daysOverdue,
+          displayStatus:
+            daysOverdue === 1
+              ? "1 day overdue ⚠️"
+              : `${daysOverdue} days overdue ⚠️`,
+        };
+      }
+
+      if (daysOverdue === 0) {
+        return {
+          isUpToDate: false,
+          daysOverdue: 0,
+          displayStatus: "Due Today 💧",
+        };
+      }
+
       return {
-        isUpToDate: !isDueAgain,
-        displayStatus: isDueAgain ? "Due Today 💧" : "Up to date 🌿",
+        isUpToDate: true,
+        daysOverdue: 0,
+        displayStatus: "Up to date 🌿",
       };
     }
 
@@ -181,12 +210,14 @@ export function CarePlanner({ currentUser, tasks, setTasks, items = [] }) {
     if (backendUpToDate) {
       return {
         isUpToDate: true,
+        daysOverdue: 0,
         displayStatus: "Up to date 🌿",
       };
     }
 
     return {
       isUpToDate: false,
+      daysOverdue: 0,
       displayStatus: task.status || "Due Today 💧",
     };
   };
