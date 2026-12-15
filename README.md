@@ -148,7 +148,7 @@ LawnPulse uses a **MySQL** relational database managed by Spring Data JPA / Hibe
 3. **Item** ↔️ **Task** (_One-to-Many_): Garden items can have multiple recurring maintenance tasks associated with them.
 
 ### Entity Relationship Diagram (ERD)
-
+[![LawnPulse Entity Relationship Diagram](./docs/erd.png)](https://drive.google.com/file/d/1KpwLIIa9ro3qHs3IIZ84cYOgtU5VNdco/view?usp=sharing)
 <details open>
   <summary><strong>Click here to toggle view of ERD</strong></summary>
   <br />
