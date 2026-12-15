@@ -1,6 +1,5 @@
 package com.lawnpulse.lawnpulse.weather;
 
-
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
@@ -18,37 +17,54 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+/**
+ * Service layer responsible for fetching live weather conditions and a 5-day forecast
+ * from OpenWeatherMap, translating raw weather metrics into LawnPulse mowing advice,
+ * and providing safe fallback data when an API key is missing or an external call fails.
+ */
 @Service
 public class WeatherService {
 
+    // Spring HTTP client used to make outbound GET requests to OpenWeatherMap
     private final RestClient restClient = RestClient.create();
+
+    // Jackson JSON parser used to read fields from OpenWeatherMap JSON responses
     private final ObjectMapper objectMapper = new ObjectMapper();
 
+    // Reads API key from application.properties (defaults to empty string if unset)
     @Value("${weather.api.key:}")
     private String apiKey;
 
+    // Base URL for OpenWeatherMap v2.5 endpoints
     @Value("${weather.api.base-url:https://api.openweathermap.org/data/2.5}")
     private String baseUrl;
 
+    // Default city used when the frontend does not supply a location query parameter
     @Value("${weather.default-location:St. Louis,MO,US}")
     private String defaultLocation;
 
+    /**
+     * Fetches current conditions and a multi-day forecast for the requested location,
+     * falling back to static sample data if no API key is configured or the request fails.
+     */
     public WeatherResponse getWeather(String location) {
         String city = (location == null || location.isBlank())
                 ? defaultLocation
                 : location.trim();
 
+        // Use local fallback weather if no OpenWeatherMap API key is configured
         if (apiKey == null || apiKey.isBlank()) {
             return fallbackWeather(city);
         }
 
         try {
-            // 1. Fetch current weather
+            // 1. Fetch current weather conditions from /weather
             String encodedCity = city.trim().replace(" ", "%20");
             URI currentUrl = URI.create(baseUrl + "/weather?q=" + encodedCity + "&units=imperial&appid=" + apiKey);
             String currentJson = restClient.get().uri(currentUrl).retrieve().body(String.class);
             JsonNode currentData = objectMapper.readTree(currentJson);
 
+            // Guard against unexpected or error JSON payloads (e.g., invalid city name)
             if (currentData == null || !currentData.has("main")) {
                 return fallbackWeather(city);
             }
@@ -60,7 +76,7 @@ public class WeatherService {
             int windMph = (int) Math.round(currentData.path("wind").path("speed").asDouble(6.0));
             String condition = currentData.path("weather").path(0).path("main").asText("Clear");
 
-            // 2. Fetch 5-day / 3-hour forecast and group by date
+            // 2. Fetch 5-day / 3-hour forecast from /forecast and roll up into daily summaries
             URI forecastUrl = URI.create(baseUrl + "/forecast?q=" + encodedCity + "&units=imperial&appid=" + apiKey);
             String forecastJson = restClient.get().uri(forecastUrl).retrieve().body(String.class);
             JsonNode forecastData = objectMapper.readTree(forecastJson);
@@ -68,7 +84,7 @@ public class WeatherService {
             List<ForecastDay> dailyForecast = buildDailyForecast(forecastData);
             int precipChance = dailyForecast.isEmpty() ? 10 : dailyForecast.get(0).getPrecipitationChance();
 
-            // 3. Build mowing category + forecast-aware advice
+            // 3. Determine mowing suitability category and build forecast-aware lawn-care advice
             String mowingCategory = determineCategory(condition, tempF);
             String mowingAdvice = buildMowingAdvice(mowingCategory, dailyForecast);
             String updatedAt = LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm a"));
@@ -87,17 +103,23 @@ public class WeatherService {
                     dailyForecast
             );
         } catch (Exception ex) {
+            // Gracefully degrade to fallback weather on network errors, timeouts, or invalid locations
             return fallbackWeather(city);
         }
     }
 
+    /**
+     * Groups OpenWeatherMap's 3-hour forecast intervals by calendar date (YYYY-MM-DD)
+     * to compute each day's overall high temperature, low temperature, max precipitation
+     * probability, and representative sky condition.
+     */
     private List<ForecastDay> buildDailyForecast(JsonNode forecastData) {
         List<ForecastDay> days = new ArrayList<>();
         if (forecastData == null || !forecastData.has("list")) {
             return days;
         }
 
-        // Group 3-hour intervals by YYYY-MM-DD
+        // Group 3-hour intervals by YYYY-MM-DD while preserving chronological insertion order
         Map<String, List<JsonNode>> byDate = new LinkedHashMap<>();
         for (JsonNode entry : forecastData.path("list")) {
             String dtTxt = entry.path("dt_txt").asText("");
@@ -140,13 +162,17 @@ public class WeatherService {
                     representativeCondition,
                     (int) Math.round(maxTemp),
                     (int) Math.round(minTemp),
-                    (int) Math.round(maxPop * 100)
+                    (int) Math.round(maxPop * 100) // Convert OpenWeatherMap's 0.0–1.0 probability to 0–100%
             ));
         }
 
         return days;
     }
 
+    /**
+     * Classifies current weather into one of four lawn-care buckets used by the UI badge
+     * and advice generator: "Cold / Snow", "Rainy", "Extreme Heat", or "Sunny".
+     */
     private String determineCategory(String condition, double tempF) {
         if (condition.equalsIgnoreCase("Snow")
                 || condition.equalsIgnoreCase("Sleet")
@@ -165,6 +191,10 @@ public class WeatherService {
         return "Sunny";
     }
 
+    /**
+     * Generates a human-friendly mowing recommendation based on today's category
+     * and scans upcoming forecast days to warn the user ahead of approaching rain or snow.
+     */
     private String buildMowingAdvice(String category, List<ForecastDay> forecast) {
         if ("Cold / Snow".equals(category)) {
             return "Hold off on mowing. Cold or snowy conditions keep grass dormant and can damage frozen turf.";
@@ -176,7 +206,7 @@ public class WeatherService {
             return "Mow in the early morning or evening. Avoid mowing during mid-day heat stress.";
         }
 
-        // Check upcoming days for rain or snow to give proactive advice
+        // Check upcoming days (starting at index 1 = tomorrow) for rain, snow, or >= 50% precip chance
         for (int i = 1; i < forecast.size(); i++) {
             ForecastDay upcoming = forecast.get(i);
             String upcomingCond = upcoming.getCondition() != null ? upcoming.getCondition().toLowerCase() : "";
@@ -192,6 +222,10 @@ public class WeatherService {
         return "Great day to mow! Dry conditions ensure a clean, sharp cut.";
     }
 
+    /**
+     * Returns realistic sample weather data so the dashboard remains functional during
+     * local development or demos even without an OpenWeatherMap API key.
+     */
     private WeatherResponse fallbackWeather(String city) {
         List<ForecastDay> fallbackDays = List.of(
                 new ForecastDay("Fri", "Sunny", 72, 54, 10),
