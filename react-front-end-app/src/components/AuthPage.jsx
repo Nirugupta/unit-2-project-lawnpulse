@@ -47,7 +47,7 @@ export function AuthPage({ onLoginSuccess }) {
         : await loginUser({ email, password });
 
       onLoginSuccess(user);
-      navigate("/");
+      navigate("/", { state: { isNewUser: isRegister } });
     } catch (err) {
       setError(err.message);
     }

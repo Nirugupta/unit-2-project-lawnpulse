@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { fetchWeather } from "../services/api.js";
 import { getOverdueDays } from "../utils/scheduleUtils.js";
 import "./HomeDashboard.css";
 
 // Main landing dashboard with care reminders, summary stats, live weather, and quick links
 export function HomeDashboard({ currentUser, inventoryCount = 0, tasks = [] }) {
+  const location = useLocation();
+  const isNewUser = location.state?.isNewUser === true;
+
   // Keep reminder banner dismissed across route changes and page refreshes within the session
   const [showBanner, setShowBanner] = useState(
     () => sessionStorage.getItem("lawnpulse_banner_dismissed") !== "true",
@@ -126,7 +129,9 @@ export function HomeDashboard({ currentUser, inventoryCount = 0, tasks = [] }) {
       <section className="hero-section">
         <h1>
           {currentUser
-            ? `Welcome back, ${displayName} 🌱`
+            ? isNewUser
+              ? `Welcome to LawnPulse, ${displayName} 🌱`
+              : `Welcome back, ${displayName} 🌱`
             : "Welcome to LawnPulse 🌱"}
         </h1>
         <p>Dashboard for lawn maintenance and garden tracking.</p>
