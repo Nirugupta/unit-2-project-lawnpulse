@@ -101,8 +101,6 @@ git clone [https://github.com/Nirugupta/unit-2-project-lawnpulse.git](https://gi
 cd unit-2-project-lawnpulse
 ```
 
-````
-
 ### 2. Back End Setup (`java-spring-boot-back-end-app`)
 
 1. Open `java-spring-boot-back-end-app` and configure your MySQL connection properties (database URL, username, and password) in `src/main/resources/application.properties` or via environment variables.
@@ -202,4 +200,3 @@ The Spring Boot backend exposes RESTful JSON endpoints organized by resource (`A
 - **Rich Plant & Lawn Profiles:** Supporting seasonal care logs, photo uploads per plant or lawn zone, and customizable recurring task intervals.
 - **Weather-Triggered Schedule Adjustments:** Automatically suggesting schedule delays when significant rainfall or extreme heat is forecasted.
 
-````
