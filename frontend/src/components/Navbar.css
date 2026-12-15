@@ -146,3 +146,30 @@
   background-color: var(--primary-color);
   color: #ffffff;
 }
+@media (max-width: 480px) {
+  .navbar-container {
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .navbar-links,
+  .navbar-right,
+  .nav-user-group {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .nav-user-group {
+    padding-left: 0;
+    border-left: none;
+  }
+
+  .nav-user-greeting,
+  .btn-nav-logout,
+  .btn-nav-login {
+    white-space: nowrap;
+    font-size: 0.85rem;
+  }
+}

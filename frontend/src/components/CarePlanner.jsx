@@ -8,6 +8,7 @@ import {
   fetchWeather,
 } from "../services/api.js";
 import "./CarePlanner.css";
+import { getOverdueDays } from "../utils/scheduleUtils.js";
 
 const FREQUENCY_PRESETS = [
   "Every 24 hours",
@@ -17,30 +18,7 @@ const FREQUENCY_PRESETS = [
   "Monthly",
 ];
 
-// Converts frequency text (e.g. "Every 24 hours", "Every 2 weeks", "Every 3 months") into number of days
-function getFrequencyDays(frequencyText = "") {
-  const text = frequencyText.toLowerCase().trim();
-  const monthsMatch = text.match(/(\d+)\s*month/);
-  if (monthsMatch) return Number(monthsMatch[1]) * 30;
-
-  const weeksMatch = text.match(/(\d+)\s*week/);
-  if (weeksMatch) return Number(weeksMatch[1]) * 7;
-
-  const daysMatch = text.match(/(\d+)\s*day/);
-  if (daysMatch) return Number(daysMatch[1]);
-
-  const hoursMatch = text.match(/(\d+)\s*hour/);
-  if (hoursMatch) return Math.max(1, Math.round(Number(hoursMatch[1]) / 24));
-
-  if (text.includes("other day")) return 2;
-  if (text.includes("every day") || text.includes("daily")) return 1;
-  if (text.includes("biweekly") || text.includes("bi-weekly")) return 14;
-  if (text.includes("weekly")) return 7;
-  if (text.includes("monthly")) return 30;
-  return 7;
-}
-
-// Formats date like "Dec 8" to match wireframe Completion History
+// Formats date like "Dec 8" for Completion History entries
 function formatShortDate(dateObj) {
   return dateObj.toLocaleDateString("en-US", {
     month: "short",
@@ -48,15 +26,15 @@ function formatShortDate(dateObj) {
   });
 }
 
-// Care planner page matching wireframe layout: weather advice, + Add Task toggle, recurring routines, completion history, and seasonal tips
+// Care planner page with weather advice, task CRUD, completion history, and seasonal tips
 export function CarePlanner({ currentUser, tasks, setTasks, items = [] }) {
   const historyStorageKey = `lawnpulse_history_${currentUser.id}`;
 
-  // Read ?taskId=... when user navigates from a HomeDashboard reminder link
+  // Read ?taskId=... when coming from a HomeDashboard reminder link
   const [searchParams] = useSearchParams();
   const highlightedTaskId = Number(searchParams.get("taskId"));
 
-  // Captured once on mount so render-time comparisons remain pure
+  // Freeze timestamp on mount so render-time due/overdue calculations stay consistent
   const [nowMs] = useState(() => Date.now());
 
   // Toggleable Add/Edit form state
@@ -68,7 +46,7 @@ export function CarePlanner({ currentUser, tasks, setTasks, items = [] }) {
   const [customFrequency, setCustomFrequency] = useState("");
   const [error, setError] = useState("");
 
-  // Completion history log stored with short dates (e.g. "Done Dec 8")
+  // Completion history log stored per user in localStorage
   const [completionHistory, setCompletionHistory] = useState(() => {
     const saved = localStorage.getItem(historyStorageKey);
     return saved ? JSON.parse(saved) : [];
@@ -81,7 +59,7 @@ export function CarePlanner({ currentUser, tasks, setTasks, items = [] }) {
   const [weatherError, setWeatherError] = useState("");
   const [confirmClear, setConfirmClear] = useState(false);
 
-  // Loads live weather on initial mount (uses backend default location when location is empty)
+  // Load initial weather on mount (uses backend default location when empty)
   useEffect(() => {
     let isMounted = true;
 
@@ -111,7 +89,7 @@ export function CarePlanner({ currentUser, tasks, setTasks, items = [] }) {
     };
   }, []);
 
-  // Fetches live weather when the user searches a new city/location
+  // Fetch weather when the user searches a city or ZIP code
   const handleWeatherSearch = async (e) => {
     e.preventDefault();
     try {
@@ -131,7 +109,7 @@ export function CarePlanner({ currentUser, tasks, setTasks, items = [] }) {
     }
   };
 
-  // Helper to pick an emoji icon for OpenWeatherMap condition labels
+  // Pick an emoji icon based on the weather condition label
   const getWeatherIcon = (condition = "") => {
     const text = condition.toLowerCase();
     if (text.includes("rain") || text.includes("drizzle")) return "🌧️";
@@ -141,9 +119,10 @@ export function CarePlanner({ currentUser, tasks, setTasks, items = [] }) {
     if (text.includes("heat")) return "🔥";
     return "☀️";
   };
+
   const formRef = useRef(null);
 
-  // Smoothly scroll to the target task card when arriving from a dashboard reminder link
+  // Scroll to the linked task card when arriving from a dashboard reminder
   useEffect(() => {
     if (highlightedTaskId && tasks.length > 0) {
       const targetCard = document.getElementById(
@@ -155,30 +134,22 @@ export function CarePlanner({ currentUser, tasks, setTasks, items = [] }) {
     }
   }, [highlightedTaskId, tasks]);
 
-  // Resolves the active frequency string whether a preset or Custom... input is used
+  // Use custom frequency input when "Custom..." is selected
   const resolvedFrequency =
     frequencyOption === "Custom..." ? customFrequency : frequencyOption;
 
-  // Determines whether a recurring routine is currently up to date or due again
+  // Compute current schedule status from the latest completion entry or backend status
   const getTaskScheduleInfo = (task) => {
     const latestEntry = completionHistory.find(
       (entry) => entry.taskId === task.id,
     );
-    const intervalDays = getFrequencyDays(task.frequency);
 
     if (latestEntry) {
-      const nextDueDate = new Date(latestEntry.completedTimestamp);
-      nextDueDate.setDate(nextDueDate.getDate() + intervalDays);
-
-      const msPerDay = 1000 * 60 * 60 * 24;
-      // Compare calendar days (start of day) so a task due yesterday shows "1 day overdue"
-      const startOfToday = new Date(nowMs);
-      startOfToday.setHours(0, 0, 0, 0);
-
-      const startOfDueDay = new Date(nextDueDate);
-      startOfDueDay.setHours(0, 0, 0, 0);
-
-      const daysOverdue = Math.floor((startOfToday - startOfDueDay) / msPerDay);
+      const daysOverdue = getOverdueDays(
+        latestEntry.completedTimestamp,
+        task.frequency,
+        nowMs,
+      );
 
       if (daysOverdue > 0) {
         return {
@@ -222,7 +193,7 @@ export function CarePlanner({ currentUser, tasks, setTasks, items = [] }) {
     };
   };
 
-  // Resets and closes the task form
+  // Reset form fields and close the form
   const closeAndClearForm = () => {
     setSelectedItemId("");
     setTitle("");
@@ -233,7 +204,7 @@ export function CarePlanner({ currentUser, tasks, setTasks, items = [] }) {
     setError("");
   };
 
-  // Optional helper to pre-fill routine title from a garden/property inventory item
+  // Pre-fill task title from a selected inventory item
   const handleSelectInventoryItem = (e) => {
     const chosenId = e.target.value;
     setSelectedItemId(chosenId);
@@ -249,7 +220,7 @@ export function CarePlanner({ currentUser, tasks, setTasks, items = [] }) {
     }
   };
 
-  // Handles switching frequency preset or selecting Custom...
+  // Switch between frequency presets and custom input
   const handleFrequencySelectChange = (e) => {
     const value = e.target.value;
     setFrequencyOption(value);
@@ -258,7 +229,7 @@ export function CarePlanner({ currentUser, tasks, setTasks, items = [] }) {
     }
   };
 
-  // Opens the form in Edit mode and matches preset or Custom... automatically
+  // Open the form populated with an existing task for editing
   const handleStartEdit = (task) => {
     const matchedPreset = FREQUENCY_PRESETS.find(
       (preset) => preset.toLowerCase() === task.frequency?.trim().toLowerCase(),
@@ -282,7 +253,7 @@ export function CarePlanner({ currentUser, tasks, setTasks, items = [] }) {
     }
   };
 
-  // Creates a new recurring routine or saves edits to an existing routine
+  // Create a new task or update the one currently being edited
   const handleSaveTask = async (e) => {
     e.preventDefault();
     if (title.trim() === "" || resolvedFrequency.trim() === "") {
@@ -321,7 +292,7 @@ export function CarePlanner({ currentUser, tasks, setTasks, items = [] }) {
     }
   };
 
-  // Marks a routine as done for the current cycle and logs today's entry in Completion History
+  // Mark a task complete and record it in completion history
   const handleComplete = async (task) => {
     try {
       const updatedTask = await completeCareTask(currentUser.id, task.id);
@@ -355,13 +326,14 @@ export function CarePlanner({ currentUser, tasks, setTasks, items = [] }) {
     }
   };
 
+  // Clear saved completion history for the active user
   const handleClearHistory = () => {
     if (!currentUser) return;
-    localStorage.removeItem(`lawnpulse_history_${currentUser.id}`);
+    localStorage.removeItem(historyStorageKey);
     setCompletionHistory([]);
   };
 
-  // Permanently deletes a recurring routine
+  // Delete a care task
   const handleDeleteTask = async (id) => {
     try {
       await deleteCareTask(currentUser.id, id);
@@ -381,7 +353,6 @@ export function CarePlanner({ currentUser, tasks, setTasks, items = [] }) {
         Recommended maintenance routines to keep your lawn healthy year-round.
       </p>
 
-      {/* Interactive weather selection and advice box (will connect to Live Weather API on next branch) */}
       {/* Live weather, 5-day forecast, and mowing recommendation */}
       <div className="weather-section">
         <div className="weather-header">
@@ -459,7 +430,7 @@ export function CarePlanner({ currentUser, tasks, setTasks, items = [] }) {
               </p>
             </div>
 
-            {/* 5-Day Forecast strip */}
+            {/* 5-day forecast strip */}
             {Array.isArray(weather.forecast) && weather.forecast.length > 0 && (
               <div className="forecast-grid">
                 {weather.forecast.map((dayItem, index) => (
@@ -493,7 +464,8 @@ export function CarePlanner({ currentUser, tasks, setTasks, items = [] }) {
           </>
         )}
       </div>
-      {/* Right-aligned + Add Task button matching wireframe */}
+
+      {/* Toggle button to open or close the Add Task form */}
       <div className="add-task-bar" ref={formRef}>
         <button
           type="button"
@@ -588,7 +560,7 @@ export function CarePlanner({ currentUser, tasks, setTasks, items = [] }) {
         </form>
       )}
 
-      {/* Recurring Routines cards list */}
+      {/* Recurring routines list */}
       {tasks.length === 0 ? (
         <p className="empty-message">
           No routines yet. Click &ldquo;+ Add Task&rdquo; above to schedule your
@@ -644,7 +616,7 @@ export function CarePlanner({ currentUser, tasks, setTasks, items = [] }) {
         </div>
       )}
 
-      {/* Completion History card matching wireframe (task name left, Done Date right) */}
+      {/* Completion history log */}
       <div className="completion-history-card">
         <div className="history-card-header">
           <h3>Completion History</h3>
@@ -700,7 +672,7 @@ export function CarePlanner({ currentUser, tasks, setTasks, items = [] }) {
         )}
       </div>
 
-      {/* General seasonal advice list */}
+      {/* Seasonal lawn care tips */}
       <div className="seasonal-tips-section">
         <h3>Seasonal Lawn Care Tips 🍂🌱</h3>
         <ul className="tips-list">
