@@ -152,10 +152,9 @@ LawnPulse uses a **MySQL** relational database managed by Spring Data JPA / Hibe
 <details open>
   <summary><strong>Click here to toggle view of ERD</strong></summary>
   <br />
-
-  [![LawnPulse Entity Relationship Diagram](./docs/erd.png)](https://drive.google.com/file/d/1KpwLIIa9ro3qHs3IIZ84cYOgtU5VNdco/view?usp=sharing)
-
-  *Click on the image to open the full diagram in Google Drive.*
+  <a href="https://drive.google.com/file/d/1KpwLIIa9ro3qHs3IIZ84cYOgtU5VNdco/view?usp=sharing">
+    <img src="./docs/erd.png" alt="LawnPulse Entity Relationship Diagram" width="100%" />
+  </a>
 </details>
 
 ## ⚙️ API Endpoints
