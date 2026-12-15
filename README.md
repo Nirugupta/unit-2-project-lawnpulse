@@ -1,4 +1,3 @@
-````markdown
 <div align="center">
 
 <img src="./docs/banner.png" alt="LawnPulse Banner" width="100%" />
@@ -101,6 +100,7 @@ This full-stack application uses a decoupled client-server architecture with a R
 git clone [https://github.com/Nirugupta/unit-2-project-lawnpulse.git](https://github.com/Nirugupta/unit-2-project-lawnpulse.git)
 cd unit-2-project-lawnpulse
 ```
+
 ````
 
 ### 2. Back End Setup (`java-spring-boot-back-end-app`)
@@ -204,6 +204,4 @@ The Spring Boot backend exposes RESTful JSON endpoints organized by resource (`A
 - **Rich Plant & Lawn Profiles:** Supporting seasonal care logs, photo uploads per plant or lawn zone, and customizable recurring task intervals.
 - **Weather-Triggered Schedule Adjustments:** Automatically suggesting schedule delays when significant rainfall or extreme heat is forecasted.
 
-```
-
-```
+````
