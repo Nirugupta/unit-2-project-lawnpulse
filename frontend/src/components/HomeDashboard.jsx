@@ -4,25 +4,26 @@ import { fetchWeather } from "../services/api.js";
 import { getOverdueDays } from "../utils/scheduleUtils.js";
 import "./HomeDashboard.css";
 
-// Landing dashboard component displaying care reminders, quick stats overview, live weather, and navigation actions
+// Main landing dashboard with care reminders, summary stats, live weather, and quick links
 export function HomeDashboard({ currentUser, inventoryCount = 0, tasks = [] }) {
-  // Remember banner dismissal across route navigation and page refreshes
+  // Keep reminder banner dismissed across route changes and page refreshes within the session
   const [showBanner, setShowBanner] = useState(
     () => sessionStorage.getItem("lawnpulse_banner_dismissed") !== "true",
   );
 
-  // Live weather state for dashboard summary card
+  // Live weather state for the dashboard summary card
   const [dashboardWeather, setDashboardWeather] = useState(null);
   const [weatherLoading, setWeatherLoading] = useState(true);
 
   const displayName = currentUser?.username || currentUser?.name;
 
+  // Read per-user completion history so overdue calculations reflect recent completions
   const historyKey = currentUser ? `lawnpulse_history_${currentUser.id}` : null;
   const savedHistory = historyKey
     ? JSON.parse(localStorage.getItem(historyKey) || "[]")
     : [];
 
-  // Compute effective status and filter active (due) tasks cleanly
+  // Derive current task status and keep only tasks that are due today or overdue
   const activeTasks = tasks
     .map((task) => {
       const latest = savedHistory.find((entry) => entry.taskId === task.id);
@@ -54,7 +55,7 @@ export function HomeDashboard({ currentUser, inventoryCount = 0, tasks = [] }) {
     })
     .filter((task) => task.isDue);
 
-  // Fetch default location weather once on dashboard mount
+  // Load default weather once when the dashboard mounts
   useEffect(() => {
     let active = true;
 
@@ -82,6 +83,7 @@ export function HomeDashboard({ currentUser, inventoryCount = 0, tasks = [] }) {
     };
   }, []);
 
+  // Save dismissal in sessionStorage and hide the banner
   const handleDismissBanner = () => {
     sessionStorage.setItem("lawnpulse_banner_dismissed", "true");
     setShowBanner(false);
@@ -89,7 +91,7 @@ export function HomeDashboard({ currentUser, inventoryCount = 0, tasks = [] }) {
 
   return (
     <div className="home-container">
-      {/* Dismissible care reminders banner shown on login when pending tasks exist */}
+      {/* Care reminders banner for logged-in users with due or overdue tasks */}
       {currentUser && showBanner && activeTasks.length > 0 && (
         <div className="care-notifications-banner">
           <div className="banner-header">
@@ -120,7 +122,7 @@ export function HomeDashboard({ currentUser, inventoryCount = 0, tasks = [] }) {
         </div>
       )}
 
-      {/* Hero welcome header section */}
+      {/* Welcome header */}
       <section className="hero-section">
         <h1>
           {currentUser
@@ -130,7 +132,7 @@ export function HomeDashboard({ currentUser, inventoryCount = 0, tasks = [] }) {
         <p>Dashboard for lawn maintenance and garden tracking.</p>
       </section>
 
-      {/* Grid displaying live metrics and counts */}
+      {/* Inventory and care routine counts */}
       <section className="stats-grid">
         <div className="stat-card">
           <h3>Garden Items</h3>
@@ -147,7 +149,7 @@ export function HomeDashboard({ currentUser, inventoryCount = 0, tasks = [] }) {
         </div>
       </section>
 
-      {/* Compact live weather & mowing summary card */}
+      {/* Compact live weather and mowing advice card */}
       <section className="dashboard-weather-card">
         <div className="dashboard-weather-top">
           <div>
@@ -180,7 +182,7 @@ export function HomeDashboard({ currentUser, inventoryCount = 0, tasks = [] }) {
         )}
       </section>
 
-      {/* Quick navigation link buttons */}
+      {/* Main navigation shortcuts based on login state */}
       <section className="quick-actions">
         <h2>Quick Actions</h2>
         <div className="action-buttons">
